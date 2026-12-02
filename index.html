@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teclazo</title>
+
+  <!-- =====================================================================
+       TECLAZO – juego en un solo archivo
+       Orden del archivo:
+         1. CSS        (en este <head>):  base, juego, bienvenida e imágenes
+         2. HTML       (en el <body>):    las 8 pantallas
+         3. JAVASCRIPT (al final):        datos, almacén y la lógica de cada pantalla
+       ===================================================================== -->
+
+  <!-- ===================== 1. CSS ===================== -->
+
+  <!-- ---------- css/base.css ---------- -->
+  <style>
+/* =====================================================
+   base.css
+   Estilos compartidos por TODAS las páginas del juego:
+   colores, tipografía, fondo de salón, hoja de cuaderno
+   y botones. Tema: escuela.
+   ===================================================== */
+
+/* Tipografías de Google Fonts (si no hay internet se usan las de respaldo) */
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap');
+
+/* Variables de color: si quieres cambiar la paleta, solo cambia estas líneas */
+:root {
+  --papel: #fffdf3;          /* hoja de cuaderno */
+  --tinta: #2b3a55;          /* texto principal (azul de bolígrafo) */
+  --tinta-suave: #55627f;    /* texto secundario */
+  --amarillo: #ffd23f;       /* color de lápiz: acento principal */
+  --amarillo-sombra: #d9a400;
+  --rojo: #e5484d;           /* manzana */
+  --azul: #3b82c4;
+  --verde: #2f9e68;
+  --pizarra: #2f5d4a;        /* pizarrón verde */
+  --madera: #b87a3f;         /* marco de madera */
+  --madera-oscura: #8a5a2b;
+  --gis: #f4f1e8;           /* color de gis blanco */
+  --fuente: 'Fredoka', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', 'Consolas', 'Courier New', monospace;
+}
+
+* { box-sizing: border-box; }
+
+/* El fondo es un salón de clases dibujado en img/salon.svg */
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #f7e8c9 var(--img-salon) center / cover no-repeat fixed;
+  color: var(--tinta);
+  font-family: var(--fuente);
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+/* Contenedor principal de cada página */
+.contenedor { width: 100%; max-width: 720px; }
+
+h1, h2 { line-height: 1.15; margin: 0 0 12px; font-weight: 700; }
+h1 { font-size: clamp(1.8rem, 5.5vw, 2.6rem); }
+h2 { font-size: clamp(1.4rem, 4vw, 1.9rem); }
+p  { margin: 0 0 16px; color: var(--tinta-suave); font-size: 1.1rem; }
+
+/* ---------- HOJA DE CUADERNO ----------
+   Las tarjetas parecen una hoja con renglones y margen rojo */
+.tarjeta {
+  background-color: var(--papel);
+  background-image:
+    linear-gradient(90deg, transparent 46px, #f2a3a3 46px, #f2a3a3 48px, transparent 48px),
+    repeating-linear-gradient(transparent 0 33px, #d6e4f4 33px 34px);
+  border-radius: 18px;
+  padding: 32px 32px 32px 70px;
+  box-shadow: 0 8px 0 rgba(43, 58, 85, .18), 0 24px 40px rgba(0, 0, 0, .3);
+}
+
+/* ---------- BOTÓN estilo calcomanía ---------- */
+.boton {
+  display: inline-block;
+  font-family: var(--fuente);
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--tinta);
+  background: #fff;
+  border: 3px solid var(--tinta);
+  border-radius: 16px;
+  padding: 11px 26px;
+  cursor: pointer;
+  text-decoration: none;
+  box-shadow: 0 5px 0 var(--tinta);
+  transition: transform .08s, box-shadow .08s;
+}
+.boton:hover { transform: translateY(-2px); box-shadow: 0 7px 0 var(--tinta); }
+/* Al hacer clic el botón se "hunde" */
+.boton:active { transform: translateY(5px); box-shadow: 0 0 0 var(--tinta); }
+.boton.principal { background: var(--amarillo); }
+.boton:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+/* Foco visible para quien navega con teclado */
+.boton:focus-visible, input:focus-visible, .opcion input:focus-visible + .opcion-caja {
+  outline: 4px solid var(--azul);
+  outline-offset: 3px;
+}
+
+/* Utilidad para esconder elementos */
+.oculta { display: none !important; }
+
+/* Pantallas pequeñas */
+@media (max-width: 520px) {
+  body { padding: 14px; }
+  .tarjeta {
+    padding: 24px 20px 24px 52px;
+    background-image:
+      linear-gradient(90deg, transparent 34px, #f2a3a3 34px, #f2a3a3 36px, transparent 36px),
+      repeating-linear-gradient(transparent 0 33px, #d6e4f4 33px 34px);
+  }
+}
+  </style>
+
+  <!-- ---------- css/juego.css ---------- -->
+  <style>
+/* =====================================================
+   juego.css
+   Estilos de las pantallas de configuración, del juego
+   y de los resultados.
+   ===================================================== */
+
+.centro { text-align: center; }
+.paso { font-weight: 600; color: var(--azul); margin-bottom: 4px; }
+
+/* ---------- OPCIONES (temas, jugadores, palabras) ---------- */
+.fila-opciones { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0 4px; }
+.opcion { position: relative; }
+/* El círculo de radio real está escondido; la caja de abajo es lo que se ve */
+.opcion input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.opcion-caja {
+  display: block; min-width: 68px; text-align: center;
+  padding: 12px 22px; border-radius: 16px;
+  background: #fff; color: var(--tinta); font-weight: 600; font-size: 1.3rem;
+  border: 3px solid var(--tinta);
+  box-shadow: 0 5px 0 var(--tinta);
+  transition: transform .08s, box-shadow .08s, background .15s;
+}
+.opcion input:checked + .opcion-caja {
+  background: var(--amarillo); box-shadow: 0 1px 0 var(--tinta); transform: translateY(4px);
+}
+
+/* Tarjetas de tema con icono */
+.temas { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin: 14px 0 6px; }
+.temas .opcion-caja { text-align: left; padding: 14px 18px; font-size: 1.15rem; }
+.temas .opcion-caja small { display: block; font-weight: 400; color: var(--tinta-suave); font-size: .95rem; }
+.icono-tema { display: block; font-size: 2rem; line-height: 1.2; }
+.etiqueta-principal {
+  display: inline-block; margin-left: 8px; padding: 0 9px; border-radius: 99px;
+  background: var(--rojo); color: #fff; font-size: .75rem; vertical-align: middle;
+}
+
+/* Campos de nombre */
+.nombres { display: grid; gap: 12px; margin: 10px 0 4px; }
+.nombres input {
+  font-family: var(--fuente); font-size: 1.15rem; color: var(--tinta);
+  background: #fff; border: 3px solid var(--tinta); border-radius: 14px; padding: 12px 16px;
+}
+
+/* Botones Atrás / Siguiente */
+.acciones { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 10px; }
+.acciones.izquierda { justify-content: space-between; margin-top: 32px; }
+
+/* ---------- JUEGO ---------- */
+.jugador-turno { font-size: clamp(2.2rem, 8vw, 3.4rem); font-weight: 700; margin: 4px 0 18px; color: var(--rojo); word-break: break-word; }
+.cuenta { font-size: 8rem; font-weight: 700; color: var(--rojo); line-height: 1.1; }
+
+.barra-info { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; font-weight: 600; }
+.cronometro {
+  font-family: var(--mono); font-size: 1.6rem; font-weight: 700;
+  background: #fff; border: 3px solid var(--tinta); border-radius: 12px; padding: 2px 14px;
+  box-shadow: 0 4px 0 var(--tinta);
+}
+
+/* La palabra se muestra en un mini pizarrón. Las letras bien escritas se vuelven amarillas */
+.palabra {
+  font-family: var(--mono); font-weight: 700;
+  font-size: clamp(1.4rem, 5vw, 2.5rem);
+  background: var(--pizarra); border: 8px solid var(--madera); border-radius: 10px;
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, .35);
+  padding: 28px 14px; margin-bottom: 20px; text-align: center; word-break: break-word;
+}
+.palabra span { color: var(--gis); white-space: pre-wrap; }
+.palabra .ok  { color: #ffe066; }
+.palabra .mal { color: #ff9c9c; background: rgba(0, 0, 0, .3); border-radius: 4px; text-decoration: underline wavy; }
+
+/* Campo donde escribe la persona */
+#entrada {
+  width: 100%; font-family: var(--mono); font-size: 1.4rem; color: var(--tinta);
+  background: #fff; border: 3px solid var(--tinta); border-radius: 14px; padding: 14px 16px;
+  box-shadow: 0 5px 0 var(--tinta);
+}
+
+/* Datos del turno terminado */
+.datos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 22px 0 22px; }
+.dato { background: #fff; border: 3px solid var(--tinta); border-radius: 14px; padding: 14px 6px; box-shadow: 0 4px 0 var(--tinta); }
+.dato b { display: block; font-family: var(--mono); font-size: 1.6rem; color: var(--azul); }
+.dato span { font-size: .95rem; color: var(--tinta-suave); }
+
+/* ---------- RESULTADOS ---------- */
+.ganador { font-size: clamp(1.6rem, 6vw, 2.4rem); font-weight: 700; color: var(--rojo); margin-bottom: 6px; }
+.mensaje-solo {
+  background: #fff; border: 3px solid var(--tinta); border-left-width: 10px; border-radius: 12px;
+  padding: 14px 18px; margin: 18px 0; font-size: 1.15rem; color: var(--tinta); text-align: left;
+}
+.mensaje-solo.mejor { border-left-color: var(--verde); }
+.mensaje-solo.peor  { border-left-color: var(--rojo); }
+
+.tabla { width: 100%; border-collapse: collapse; margin: 16px 0 22px; font-size: 1rem; background: rgba(255,255,255,.7); border-radius: 10px; overflow: hidden; }
+.tabla th, .tabla td { padding: 10px 8px; text-align: left; border-bottom: 1px solid #c9d6ea; }
+.tabla th { color: var(--tinta-suave); font-weight: 600; background: #e9f1fb; }
+.tabla td.num { font-family: var(--mono); }
+.tabla tr.primero td { background: #fff1b0; font-weight: 700; }
+.historial h2 { margin-top: 28px; font-size: 1.25rem; }
+.nota { font-size: .95rem; }
+
+@media (max-width: 520px) {
+  .temas { grid-template-columns: 1fr; }
+  .datos { grid-template-columns: 1fr; }
+  .tabla { font-size: .9rem; }
+}
+  </style>
+
+  <!-- ---------- css/bienvenida.css ---------- -->
+  <style>
+/* =====================================================
+   bienvenida.css
+   Animaciones de la pantalla de bienvenida (index.html)
+   y detalles de la pantalla de advertencia.
+   ===================================================== */
+
+.portada { text-align: center; }
+
+/* En la bienvenida usamos un salón SIN pizarrón, porque el pizarrón es el de abajo */
+body.bienvenida { background-image: var(--img-salon-sin-pizarron); }
+
+/* Pizarrón con marco de madera donde aparece el título */
+.pizarra {
+  background: var(--pizarra);
+  border: 12px solid var(--madera);
+  border-radius: 14px;
+  padding: 40px 20px 44px;
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, .35), 0 20px 40px rgba(0, 0, 0, .3);
+  position: relative;
+}
+/* Repisa del pizarrón con un gis encima */
+.pizarra::after {
+  content: '';
+  position: absolute;
+  left: 8%; right: 8%; bottom: -30px; height: 18px;
+  background: var(--madera-oscura);
+  border-radius: 0 0 8px 8px;
+}
+
+/* Fila de bloques de colores que forma la palabra TECLAZO */
+.bloques-titulo {
+  display: flex;
+  justify-content: center;
+  gap: clamp(4px, 1.5vw, 10px);
+  margin-bottom: 28px;
+}
+
+.bloque {
+  width: clamp(38px, 10.5vw, 70px);
+  height: clamp(48px, 13vw, 84px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--fuente);
+  font-weight: 700;
+  font-size: clamp(1.5rem, 5.5vw, 2.8rem);
+  color: #fff;
+  border-radius: 12px;
+  box-shadow: 0 7px 0 rgba(0, 0, 0, .3);
+  /* ANIMACIÓN 1: cada bloque cae desde arriba y luego da un saltito */
+  opacity: 0;
+  animation:
+    caer .6s cubic-bezier(.3, 1.4, .5, 1) forwards,
+    saltar .5s ease-in-out forwards;
+  /* --i es el número de letra (lo pone el HTML) para escalonar la animación */
+  animation-delay: calc(var(--i) * .15s), calc(1.4s + var(--i) * .12s);
+}
+/* Cada bloque tiene un color distinto, como los bloques del abecedario */
+.bloque:nth-child(1) { background: #e5484d; }
+.bloque:nth-child(2) { background: #3b82c4; }
+.bloque:nth-child(3) { background: #ffd23f; color: var(--tinta); }
+.bloque:nth-child(4) { background: #2f9e68; }
+.bloque:nth-child(5) { background: #f28c28; }
+.bloque:nth-child(6) { background: #8e5cc7; }
+.bloque:nth-child(7) { background: #e76fa6; }
+
+@keyframes caer {
+  from { opacity: 0; transform: translateY(-180px) rotate(-10deg); }
+  to   { opacity: 1; transform: translateY(0) rotate(0); }
+}
+@keyframes saltar {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  45%      { transform: translateY(-16px) rotate(-5deg); }
+}
+
+/* ANIMACIÓN 2: el subtítulo se "escribe" solo con gis y cursor parpadeante */
+.maquina {
+  display: inline-block;
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: clamp(.85rem, 3vw, 1.2rem);
+  color: var(--gis);
+  white-space: nowrap;
+  overflow: hidden;
+  border-right: 3px solid var(--amarillo);
+  width: 0;
+  animation:
+    escribir 2.6s steps(34) 2.4s forwards,
+    parpadeo .8s step-end infinite;
+}
+@keyframes escribir { to { width: 34ch; } }
+@keyframes parpadeo { 50% { border-color: transparent; } }
+
+/* ANIMACIÓN 3: el botón aparece al final y rebota suavemente para invitar a jugar */
+.portada .boton {
+  display: table;          /* el botón se pone en su propia línea, centrado */
+  margin: 40px auto 0;
+  opacity: 0;
+  animation: aparecer .5s ease 5s forwards, rebote 1.6s ease-in-out 5.5s infinite;
+}
+@keyframes aparecer { to { opacity: 1; } }
+@keyframes rebote { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+/* ---------- Pantalla de advertencia ---------- */
+.advertencia { animation: entrar .6s ease both; }
+.advertencia .icono {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 60px; height: 60px; border-radius: 50%;
+  background: var(--rojo); color: #fff; border: 3px solid var(--tinta);
+  font-weight: 700; font-size: 2rem; margin-bottom: 14px;
+  box-shadow: 0 4px 0 var(--tinta);
+}
+.advertencia p { color: var(--tinta); font-size: 1.25rem; }
+@keyframes entrar { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
+
+/* Si la persona tiene activado "reducir movimiento", quitamos las animaciones */
+@media (prefers-reduced-motion: reduce) {
+  .bloque, .maquina, .portada .boton, .advertencia { animation: none !important; opacity: 1; }
+  .maquina { width: auto; border-right: 0; white-space: normal; }
+}
+  </style>
+
+  <!-- ---------- img/salon.svg e img/salon-sin-pizarron.svg ----------
+       Las imágenes de fondo van incluidas aquí mismo para que no dependas de la carpeta img -->
+  <style>
+    :root {
+      --img-salon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNjAwIDkwMCIgcHJlc2VydmVBc3BlY3RSYXRpbz0ieE1pZFlNaWQgc2xpY2UiPgogIDxkZWZzPgogICAgPHBhdHRlcm4gaWQ9InRhYmxhcyIgd2lkdGg9IjI2MCIgaGVpZ2h0PSI2MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CiAgICAgIDxyZWN0IHdpZHRoPSIyNjAiIGhlaWdodD0iNjAiIGZpbGw9IiNjOThmNTUiLz4KICAgICAgPHJlY3Qgd2lkdGg9IjI2MCIgaGVpZ2h0PSIzIiBmaWxsPSIjYjI3YTQ1Ii8+CiAgICAgIDxyZWN0IHg9IjEzMCIgeT0iMCIgd2lkdGg9IjMiIGhlaWdodD0iNjAiIGZpbGw9IiNiMjdhNDUiLz4KICAgIDwvcGF0dGVybj4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iY2llbG8iIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjOGZkMGY1Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZDhmMGZiIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KCiAgPCEtLSBQYXJlZCB5IHrDs2NhbG8gLS0+CiAgPHJlY3Qgd2lkdGg9IjE2MDAiIGhlaWdodD0iOTAwIiBmaWxsPSIjZjdlOGM5Ii8+CiAgPHJlY3QgeT0iNTYwIiB3aWR0aD0iMTYwMCIgaGVpZ2h0PSIxNzAiIGZpbGw9IiM4Y2M1YjYiLz4KICA8cmVjdCB5PSI1NTIiIHdpZHRoPSIxNjAwIiBoZWlnaHQ9IjEyIiBmaWxsPSIjNmZhZTllIi8+CgogIDwhLS0gUGlzbyBkZSBtYWRlcmEgLS0+CiAgPHJlY3QgeT0iNzI4IiB3aWR0aD0iMTYwMCIgaGVpZ2h0PSIxNzIiIGZpbGw9InVybCgjdGFibGFzKSIvPgogIDxyZWN0IHk9IjcyMCIgd2lkdGg9IjE2MDAiIGhlaWdodD0iMTIiIGZpbGw9IiM4YTVhMmIiLz4KCiAgPCEtLSBHdWlybmFsZGEgZGUgYmFuZGVyaW5lcyAtLT4KICA8cGF0aCBkPSJNMCAyMiBRODAwIDE0MiAxNjAwIDIyIiBzdHJva2U9IiM4YTVhMmIiIHN0cm9rZS13aWR0aD0iMyIgZmlsbD0ibm9uZSIgb3BhY2l0eT0iLjAiLz4KICA8cG9seWdvbiBwb2ludHM9IjE0LDIyIDY2LDIyIDQwLDc2IiBmaWxsPSIjZTU0ODRkIi8+PHBvbHlnb24gcG9pbnRzPSIxMTUsMzcgMTY3LDM3IDE0MSw5MSIgZmlsbD0iIzNiODJjNCIvPjxwb2x5Z29uIHBvaW50cz0iMjE3LDUwIDI2OSw1MCAyNDMsMTA0IiBmaWxsPSIjZmZkMjNmIi8+PHBvbHlnb24gcG9pbnRzPSIzMTgsNjAgMzcwLDYwIDM0NCwxMTQiIGZpbGw9IiMzYWE3NmQiLz48cG9seWdvbiBwb2ludHM9IjQxOSw2OSA0NzEsNjkgNDQ1LDEyMyIgZmlsbD0iI2YyOGMyOCIvPjxwb2x5Z29uIHBvaW50cz0iNTIxLDc1IDU3Myw3NSA1NDcsMTI5IiBmaWxsPSIjOGU1Y2M3Ii8+PHBvbHlnb24gcG9pbnRzPSI2MjIsODAgNjc0LDgwIDY0OCwxMzQiIGZpbGw9IiNlNzZmYTYiLz48cG9seWdvbiBwb2ludHM9IjcyMyw4MiA3NzUsODIgNzQ5LDEzNiIgZmlsbD0iI2U1NDg0ZCIvPjxwb2x5Z29uIHBvaW50cz0iODI1LDgyIDg3Nyw4MiA4NTEsMTM2IiBmaWxsPSIjM2I4MmM0Ii8+PHBvbHlnb24gcG9pbnRzPSI5MjYsODAgOTc4LDgwIDk1MiwxMzQiIGZpbGw9IiNmZmQyM2YiLz48cG9seWdvbiBwb2ludHM9IjEwMjcsNzUgMTA3OSw3NSAxMDUzLDEyOSIgZmlsbD0iIzNhYTc2ZCIvPjxwb2x5Z29uIHBvaW50cz0iMTEyOSw2OSAxMTgxLDY5IDExNTUsMTIzIiBmaWxsPSIjZjI4YzI4Ii8+PHBvbHlnb24gcG9pbnRzPSIxMjMwLDYwIDEyODIsNjAgMTI1NiwxMTQiIGZpbGw9IiM4ZTVjYzciLz48cG9seWdvbiBwb2ludHM9IjEzMzEsNTAgMTM4Myw1MCAxMzU3LDEwNCIgZmlsbD0iI2U3NmZhNiIvPjxwb2x5Z29uIHBvaW50cz0iMTQzMywzNyAxNDg1LDM3IDE0NTksOTEiIGZpbGw9IiNlNTQ4NGQiLz48cG9seWdvbiBwb2ludHM9IjE1MzQsMjIgMTU4NiwyMiAxNTYwLDc2IiBmaWxsPSIjM2I4MmM0Ii8+CgogIDwhLS0gUGl6YXJyw7NuIC0tPgogIDxyZWN0IHg9IjM4MCIgeT0iMTIwIiB3aWR0aD0iODQwIiBoZWlnaHQ9IjQwMCIgcng9IjEyIiBmaWxsPSIjYjg3YTNmIi8+CiAgPHJlY3QgeD0iMzk4IiB5PSIxMzgiIHdpZHRoPSI4MDQiIGhlaWdodD0iMzY0IiByeD0iNiIgZmlsbD0iIzJmNWQ0YSIvPgogIDxwb2x5Z29uIHBvaW50cz0iMzk4LDEzOCA2NDAsMTM4IDQ3MCw1MDIgMzk4LDUwMiIgZmlsbD0iI2ZmZmZmZiIgb3BhY2l0eT0iLjA1Ii8+CiAgPHJlY3QgeD0iMzgwIiB5PSI1MjAiIHdpZHRoPSI4NDAiIGhlaWdodD0iMTgiIHJ4PSI2IiBmaWxsPSIjOGE1YTJiIi8+CiAgPHJlY3QgeD0iNDcwIiB5PSI1MDgiIHdpZHRoPSI0NiIgaGVpZ2h0PSIxMiIgcng9IjMiIGZpbGw9IiNmNGYxZTgiLz4KICA8cmVjdCB4PSI1MzAiIHk9IjUxMCIgd2lkdGg9IjM0IiBoZWlnaHQ9IjEwIiByeD0iMyIgZmlsbD0iI2Y2YTVjMCIvPgogIDxnIGZpbGw9IiNmNGYxZTgiIG9wYWNpdHk9Ii44IiBmb250LWZhbWlseT0iJ0ZyZWRva2EnLCdDb21pYyBTYW5zIE1TJyxjdXJzaXZlIiBmb250LXdlaWdodD0iNjAwIj4KICAgIDx0ZXh0IHg9IjQyNSIgeT0iMjAwIiBmb250LXNpemU9IjU0Ij5BQkM8L3RleHQ+CiAgICA8dGV4dCB4PSIxMDIwIiB5PSIyMDAiIGZvbnQtc2l6ZT0iNTAiPjIrMj00PC90ZXh0PgogICAgPHRleHQgeD0iNDI1IiB5PSI0NzUiIGZvbnQtc2l6ZT0iNDAiIGZvbnQtZmFtaWx5PSJtb25vc3BhY2UiPiZsdDtoMSZndDs8L3RleHQ+CiAgICA8dGV4dCB4PSIxMDAwIiB5PSI0NzUiIGZvbnQtc2l6ZT0iNDAiIGZvbnQtZmFtaWx5PSJtb25vc3BhY2UiPnByaW50bG48L3RleHQ+CiAgPC9nPgoKICA8IS0tIFZlbnRhbmEgLS0+CiAgPHJlY3QgeD0iNzAiIHk9IjE0MCIgd2lkdGg9IjI1MCIgaGVpZ2h0PSIzMjAiIHJ4PSIxMCIgZmlsbD0iI2ZmZmZmZiIvPgogIDxyZWN0IHg9Ijg2IiB5PSIxNTYiIHdpZHRoPSIxMDQiIGhlaWdodD0iMTM4IiBmaWxsPSJ1cmwoI2NpZWxvKSIvPgogIDxyZWN0IHg9IjIwMCIgeT0iMTU2IiB3aWR0aD0iMTA0IiBoZWlnaHQ9IjEzOCIgZmlsbD0idXJsKCNjaWVsbykiLz4KICA8cmVjdCB4PSI4NiIgeT0iMzA2IiB3aWR0aD0iMTA0IiBoZWlnaHQ9IjEzOCIgZmlsbD0idXJsKCNjaWVsbykiLz4KICA8cmVjdCB4PSIyMDAiIHk9IjMwNiIgd2lkdGg9IjEwNCIgaGVpZ2h0PSIxMzgiIGZpbGw9InVybCgjY2llbG8pIi8+CiAgPGNpcmNsZSBjeD0iMTQwIiBjeT0iMjA1IiByPSIyNiIgZmlsbD0iI2ZmZDIzZiIvPgogIDxlbGxpcHNlIGN4PSIyNTAiIGN5PSIyNTAiIHJ4PSIzOCIgcnk9IjE2IiBmaWxsPSIjZmZmIi8+CiAgPGVsbGlwc2UgY3g9IjI3NSIgY3k9IjIzOCIgcng9IjI2IiByeT0iMTQiIGZpbGw9IiNmZmYiLz4KICA8cmVjdCB4PSI1NiIgeT0iNDU2IiB3aWR0aD0iMjc4IiBoZWlnaHQ9IjE4IiByeD0iNiIgZmlsbD0iI2Q5Yjk4YSIvPgogIDwhLS0gUGxhbnRhIGVuIGxhIHZlbnRhbmEgLS0+CiAgPHJlY3QgeD0iMjM2IiB5PSI0MjYiIHdpZHRoPSI0NCIgaGVpZ2h0PSIzMCIgcng9IjUiIGZpbGw9IiNlNTQ4NGQiLz4KICA8cGF0aCBkPSJNMjU4IDQyNiBRMjM2IDM5MiAyNDQgMzcyIFEyNjIgMzkyIDI1OCA0MjYgWiBNMjU4IDQyNiBRMjgyIDM5NiAyNzYgMzc2IFEyNTYgMzk4IDI1OCA0MjYgWiIgZmlsbD0iIzNhYTc2ZCIvPgoKICA8IS0tIFJlbG9qIC0tPgogIDxjaXJjbGUgY3g9IjE0MjAiIGN5PSIxOTAiIHI9IjY2IiBmaWxsPSIjOGE1YTJiIi8+CiAgPGNpcmNsZSBjeD0iMTQyMCIgY3k9IjE5MCIgcj0iNTYiIGZpbGw9IiNmZmZkZjMiLz4KICA8ZyBzdHJva2U9IiMyYjNhNTUiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj4KICAgIDxsaW5lIHgxPSIxNDIwIiB5MT0iMTQyIiB4Mj0iMTQyMCIgeTI9IjE1MiIvPjxsaW5lIHgxPSIxNDIwIiB5MT0iMjI4IiB4Mj0iMTQyMCIgeTI9IjIzOCIvPgogICAgPGxpbmUgeDE9IjEzNzIiIHkxPSIxOTAiIHgyPSIxMzgyIiB5Mj0iMTkwIi8+PGxpbmUgeDE9IjE0NTgiIHkxPSIxOTAiIHgyPSIxNDY4IiB5Mj0iMTkwIi8+CiAgICA8bGluZSB4MT0iMTQyMCIgeTE9IjE5MCIgeDI9IjE0MjAiIHkyPSIxNTgiIHN0cm9rZS13aWR0aD0iNSIvPgogICAgPGxpbmUgeDE9IjE0MjAiIHkxPSIxOTAiIHgyPSIxNDQ2IiB5Mj0iMjA0IiBzdHJva2Utd2lkdGg9IjUiLz4KICA8L2c+CiAgPGNpcmNsZSBjeD0iMTQyMCIgY3k9IjE5MCIgcj0iNSIgZmlsbD0iI2U1NDg0ZCIvPgoKICA8IS0tIENvcmNobyBjb24gcGFwZWxlcyAtLT4KICA8cmVjdCB4PSIxMjkwIiB5PSIzMDAiIHdpZHRoPSIyNDAiIGhlaWdodD0iMTcwIiByeD0iOCIgZmlsbD0iI2E4NzAzYSIvPgogIDxyZWN0IHg9IjEzMDAiIHk9IjMxMCIgd2lkdGg9IjIyMCIgaGVpZ2h0PSIxNTAiIHJ4PSI0IiBmaWxsPSIjZDlhMDY2Ii8+CiAgPHJlY3QgeD0iMTMxNiIgeT0iMzI2IiB3aWR0aD0iNzQiIGhlaWdodD0iNjAiIGZpbGw9IiNmZmZkZjMiIHRyYW5zZm9ybT0icm90YXRlKC00IDEzNTMgMzU2KSIvPgogIDxyZWN0IHg9IjE0MTAiIHk9IjMyMiIgd2lkdGg9Ijg2IiBoZWlnaHQ9IjUwIiBmaWxsPSIjZmZkMjNmIiB0cmFuc2Zvcm09InJvdGF0ZSgzIDE0NTMgMzQ3KSIvPgogIDxyZWN0IHg9IjEzNDAiIHk9IjM5MiIgd2lkdGg9IjkwIiBoZWlnaHQ9IjUyIiBmaWxsPSIjOWVkM2YyIiB0cmFuc2Zvcm09InJvdGF0ZSgyIDEzODUgNDE4KSIvPgogIDxyZWN0IHg9IjE0NDYiIHk9IjM4OCIgd2lkdGg9IjUyIiBoZWlnaHQ9IjU2IiBmaWxsPSIjZjZhNWMwIiB0cmFuc2Zvcm09InJvdGF0ZSgtMyAxNDcyIDQxNikiLz4KICA8Y2lyY2xlIGN4PSIxMzUzIiBjeT0iMzMwIiByPSI1IiBmaWxsPSIjZTU0ODRkIi8+PGNpcmNsZSBjeD0iMTQ1MyIgY3k9IjMyNiIgcj0iNSIgZmlsbD0iIzNiODJjNCIvPgogIDxjaXJjbGUgY3g9IjEzODUiIGN5PSIzOTYiIHI9IjUiIGZpbGw9IiMzYWE3NmQiLz48Y2lyY2xlIGN4PSIxNDcyIiBjeT0iMzkyIiByPSI1IiBmaWxsPSIjZTU0ODRkIi8+CgogIDwhLS0gUHVwaXRyZXMgLS0+CiAgCiAgPGc+CiAgICA8cmVjdCB4PSIzMjUiIHk9IjY1MCIgd2lkdGg9IjIyIiBoZWlnaHQ9IjEyMCIgcng9IjYiIGZpbGw9IiM0YTdmYjUiLz4KICAgIDxyZWN0IHg9IjMxNSIgeT0iNzYwIiB3aWR0aD0iNzAiIGhlaWdodD0iMTYiIHJ4PSI2IiBmaWxsPSIjM2Q2YTk5Ii8+CiAgICA8bGluZSB4MT0iMTMwIiB5MT0iNzI1IiB4Mj0iMTMwIiB5Mj0iODUwIiBzdHJva2U9IiM2YjZmODUiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgICA8bGluZSB4MT0iMzEwIiB5MT0iNzI1IiB4Mj0iMzEwIiB5Mj0iODUwIiBzdHJva2U9IiM2YjZmODUiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgICA8cmVjdCB4PSIxMTAiIHk9IjY5MCIgd2lkdGg9IjIzMCIgaGVpZ2h0PSIzNiIgcng9IjgiIGZpbGw9IiNlOGIxNzIiIHN0cm9rZT0iIzhhNWEyYiIgc3Ryb2tlLXdpZHRoPSI0Ii8+CiAgICA8cmVjdCB4PSIxMzIiIHk9IjY2NCIgd2lkdGg9Ijc4IiBoZWlnaHQ9IjI2IiByeD0iMyIgZmlsbD0iI2U1NDg0ZCIvPgogICAgPHJlY3QgeD0iMTM2IiB5PSI2NjgiIHdpZHRoPSI3MCIgaGVpZ2h0PSI4IiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIuNiIvPgogICAgPHJlY3QgeD0iMjIyIiB5PSI2NzIiIHdpZHRoPSI2NCIgaGVpZ2h0PSIxOCIgcng9IjMiIGZpbGw9IiMzYjgyYzQiLz4KICAgIDxyZWN0IHg9IjI5NiIgeT0iNjUwIiB3aWR0aD0iMTAiIGhlaWdodD0iNDAiIHJ4PSI0IiBmaWxsPSIjZmZkMjNmIiB0cmFuc2Zvcm09InJvdGF0ZSgxMiAzMDEgNjkwKSIvPgogIDwvZz4KICA8Zz4KICAgIDxyZWN0IHg9IjY5NSIgeT0iNjUwIiB3aWR0aD0iMjIiIGhlaWdodD0iMTIwIiByeD0iNiIgZmlsbD0iIzRhN2ZiNSIvPgogICAgPHJlY3QgeD0iNjg1IiB5PSI3NjAiIHdpZHRoPSI3MCIgaGVpZ2h0PSIxNiIgcng9IjYiIGZpbGw9IiMzZDZhOTkiLz4KICAgIDxsaW5lIHgxPSI1MDAiIHkxPSI3MjUiIHgyPSI1MDAiIHkyPSI4NTAiIHN0cm9rZT0iIzZiNmY4NSIgc3Ryb2tlLXdpZHRoPSI4IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICAgIDxsaW5lIHgxPSI2ODAiIHkxPSI3MjUiIHgyPSI2ODAiIHkyPSI4NTAiIHN0cm9rZT0iIzZiNmY4NSIgc3Ryb2tlLXdpZHRoPSI4IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICAgIDxyZWN0IHg9IjQ4MCIgeT0iNjkwIiB3aWR0aD0iMjMwIiBoZWlnaHQ9IjM2IiByeD0iOCIgZmlsbD0iI2U4YjE3MiIgc3Ryb2tlPSIjOGE1YTJiIiBzdHJva2Utd2lkdGg9IjQiLz4KICAgIDxyZWN0IHg9IjUwMiIgeT0iNjY0IiB3aWR0aD0iNzgiIGhlaWdodD0iMjYiIHJ4PSIzIiBmaWxsPSIjZTU0ODRkIi8+CiAgICA8cmVjdCB4PSI1MDYiIHk9IjY2OCIgd2lkdGg9IjcwIiBoZWlnaHQ9IjgiIGZpbGw9IiNmZmYiIG9wYWNpdHk9Ii42Ii8+CiAgICA8cmVjdCB4PSI1OTIiIHk9IjY3MiIgd2lkdGg9IjY0IiBoZWlnaHQ9IjE4IiByeD0iMyIgZmlsbD0iIzNiODJjNCIvPgogICAgPHJlY3QgeD0iNjY2IiB5PSI2NTAiIHdpZHRoPSIxMCIgaGVpZ2h0PSI0MCIgcng9IjQiIGZpbGw9IiNmZmQyM2YiIHRyYW5zZm9ybT0icm90YXRlKDEyIDY3MSA2OTApIi8+CiAgPC9nPgogIDxnPgogICAgPHJlY3QgeD0iMTA2NSIgeT0iNjUwIiB3aWR0aD0iMjIiIGhlaWdodD0iMTIwIiByeD0iNiIgZmlsbD0iIzRhN2ZiNSIvPgogICAgPHJlY3QgeD0iMTA1NSIgeT0iNzYwIiB3aWR0aD0iNzAiIGhlaWdodD0iMTYiIHJ4PSI2IiBmaWxsPSIjM2Q2YTk5Ii8+CiAgICA8bGluZSB4MT0iODcwIiB5MT0iNzI1IiB4Mj0iODcwIiB5Mj0iODUwIiBzdHJva2U9IiM2YjZmODUiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgICA8bGluZSB4MT0iMTA1MCIgeTE9IjcyNSIgeDI9IjEwNTAiIHkyPSI4NTAiIHN0cm9rZT0iIzZiNmY4NSIgc3Ryb2tlLXdpZHRoPSI4IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICAgIDxyZWN0IHg9Ijg1MCIgeT0iNjkwIiB3aWR0aD0iMjMwIiBoZWlnaHQ9IjM2IiByeD0iOCIgZmlsbD0iI2U4YjE3MiIgc3Ryb2tlPSIjOGE1YTJiIiBzdHJva2Utd2lkdGg9IjQiLz4KICAgIDxyZWN0IHg9Ijg3MiIgeT0iNjY0IiB3aWR0aD0iNzgiIGhlaWdodD0iMjYiIHJ4PSIzIiBmaWxsPSIjZTU0ODRkIi8+CiAgICA8cmVjdCB4PSI4NzYiIHk9IjY2OCIgd2lkdGg9IjcwIiBoZWlnaHQ9IjgiIGZpbGw9IiNmZmYiIG9wYWNpdHk9Ii42Ii8+CiAgICA8cmVjdCB4PSI5NjIiIHk9IjY3MiIgd2lkdGg9IjY0IiBoZWlnaHQ9IjE4IiByeD0iMyIgZmlsbD0iIzNiODJjNCIvPgogICAgPHJlY3QgeD0iMTAzNiIgeT0iNjUwIiB3aWR0aD0iMTAiIGhlaWdodD0iNDAiIHJ4PSI0IiBmaWxsPSIjZmZkMjNmIiB0cmFuc2Zvcm09InJvdGF0ZSgxMiAxMDQxIDY5MCkiLz4KICA8L2c+CiAgPGc+CiAgICA8cmVjdCB4PSIxNDM1IiB5PSI2NTAiIHdpZHRoPSIyMiIgaGVpZ2h0PSIxMjAiIHJ4PSI2IiBmaWxsPSIjNGE3ZmI1Ii8+CiAgICA8cmVjdCB4PSIxNDI1IiB5PSI3NjAiIHdpZHRoPSI3MCIgaGVpZ2h0PSIxNiIgcng9IjYiIGZpbGw9IiMzZDZhOTkiLz4KICAgIDxsaW5lIHgxPSIxMjQwIiB5MT0iNzI1IiB4Mj0iMTI0MCIgeTI9Ijg1MCIgc3Ryb2tlPSIjNmI2Zjg1IiBzdHJva2Utd2lkdGg9IjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogICAgPGxpbmUgeDE9IjE0MjAiIHkxPSI3MjUiIHgyPSIxNDIwIiB5Mj0iODUwIiBzdHJva2U9IiM2YjZmODUiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgICA8cmVjdCB4PSIxMjIwIiB5PSI2OTAiIHdpZHRoPSIyMzAiIGhlaWdodD0iMzYiIHJ4PSI4IiBmaWxsPSIjZThiMTcyIiBzdHJva2U9IiM4YTVhMmIiIHN0cm9rZS13aWR0aD0iNCIvPgogICAgPHJlY3QgeD0iMTI0MiIgeT0iNjY0IiB3aWR0aD0iNzgiIGhlaWdodD0iMjYiIHJ4PSIzIiBmaWxsPSIjZTU0ODRkIi8+CiAgICA8cmVjdCB4PSIxMjQ2IiB5PSI2NjgiIHdpZHRoPSI3MCIgaGVpZ2h0PSI4IiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIuNiIvPgogICAgPHJlY3QgeD0iMTMzMiIgeT0iNjcyIiB3aWR0aD0iNjQiIGhlaWdodD0iMTgiIHJ4PSIzIiBmaWxsPSIjM2I4MmM0Ii8+CiAgICA8cmVjdCB4PSIxNDA2IiB5PSI2NTAiIHdpZHRoPSIxMCIgaGVpZ2h0PSI0MCIgcng9IjQiIGZpbGw9IiNmZmQyM2YiIHRyYW5zZm9ybT0icm90YXRlKDEyIDE0MTEgNjkwKSIvPgogIDwvZz4KPC9zdmc+");
+      --img-salon-sin-pizarron: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNjAwIDkwMCIgcHJlc2VydmVBc3BlY3RSYXRpbz0ieE1pZFlNaWQgc2xpY2UiPgogIDxkZWZzPgogICAgPHBhdHRlcm4gaWQ9InRhYmxhcyIgd2lkdGg9IjI2MCIgaGVpZ2h0PSI2MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CiAgICAgIDxyZWN0IHdpZHRoPSIyNjAiIGhlaWdodD0iNjAiIGZpbGw9IiNjOThmNTUiLz4KICAgICAgPHJlY3Qgd2lkdGg9IjI2MCIgaGVpZ2h0PSIzIiBmaWxsPSIjYjI3YTQ1Ii8+CiAgICAgIDxyZWN0IHg9IjEzMCIgeT0iMCIgd2lkdGg9IjMiIGhlaWdodD0iNjAiIGZpbGw9IiNiMjdhNDUiLz4KICAgIDwvcGF0dGVybj4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iY2llbG8iIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjOGZkMGY1Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZDhmMGZiIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KCiAgPCEtLSBQYXJlZCB5IHrDs2NhbG8gLS0+CiAgPHJlY3Qgd2lkdGg9IjE2MDAiIGhlaWdodD0iOTAwIiBmaWxsPSIjZjdlOGM5Ii8+CiAgPHJlY3QgeT0iNTYwIiB3aWR0aD0iMTYwMCIgaGVpZ2h0PSIxNzAiIGZpbGw9IiM4Y2M1YjYiLz4KICA8cmVjdCB5PSI1NTIiIHdpZHRoPSIxNjAwIiBoZWlnaHQ9IjEyIiBmaWxsPSIjNmZhZTllIi8+CgogIDwhLS0gUGlzbyBkZSBtYWRlcmEgLS0+CiAgPHJlY3QgeT0iNzI4IiB3aWR0aD0iMTYwMCIgaGVpZ2h0PSIxNzIiIGZpbGw9InVybCgjdGFibGFzKSIvPgogIDxyZWN0IHk9IjcyMCIgd2lkdGg9IjE2MDAiIGhlaWdodD0iMTIiIGZpbGw9IiM4YTVhMmIiLz4KCiAgPCEtLSBHdWlybmFsZGEgZGUgYmFuZGVyaW5lcyAtLT4KICA8cGF0aCBkPSJNMCAyMiBRODAwIDE0MiAxNjAwIDIyIiBzdHJva2U9IiM4YTVhMmIiIHN0cm9rZS13aWR0aD0iMyIgZmlsbD0ibm9uZSIgb3BhY2l0eT0iLjAiLz4KICA8cG9seWdvbiBwb2ludHM9IjE0LDIyIDY2LDIyIDQwLDc2IiBmaWxsPSIjZTU0ODRkIi8+PHBvbHlnb24gcG9pbnRzPSIxMTUsMzcgMTY3LDM3IDE0MSw5MSIgZmlsbD0iIzNiODJjNCIvPjxwb2x5Z29uIHBvaW50cz0iMjE3LDUwIDI2OSw1MCAyNDMsMTA0IiBmaWxsPSIjZmZkMjNmIi8+PHBvbHlnb24gcG9pbnRzPSIzMTgsNjAgMzcwLDYwIDM0NCwxMTQiIGZpbGw9IiMzYWE3NmQiLz48cG9seWdvbiBwb2ludHM9IjQxOSw2OSA0NzEsNjkgNDQ1LDEyMyIgZmlsbD0iI2YyOGMyOCIvPjxwb2x5Z29uIHBvaW50cz0iNTIxLDc1IDU3Myw3NSA1NDcsMTI5IiBmaWxsPSIjOGU1Y2M3Ii8+PHBvbHlnb24gcG9pbnRzPSI2MjIsODAgNjc0LDgwIDY0OCwxMzQiIGZpbGw9IiNlNzZmYTYiLz48cG9seWdvbiBwb2ludHM9IjcyMyw4MiA3NzUsODIgNzQ5LDEzNiIgZmlsbD0iI2U1NDg0ZCIvPjxwb2x5Z29uIHBvaW50cz0iODI1LDgyIDg3Nyw4MiA4NTEsMTM2IiBmaWxsPSIjM2I4MmM0Ii8+PHBvbHlnb24gcG9pbnRzPSI5MjYsODAgOTc4LDgwIDk1MiwxMzQiIGZpbGw9IiNmZmQyM2YiLz48cG9seWdvbiBwb2ludHM9IjEwMjcsNzUgMTA3OSw3NSAxMDUzLDEyOSIgZmlsbD0iIzNhYTc2ZCIvPjxwb2x5Z29uIHBvaW50cz0iMTEyOSw2OSAxMTgxLDY5IDExNTUsMTIzIiBmaWxsPSIjZjI4YzI4Ii8+PHBvbHlnb24gcG9pbnRzPSIxMjMwLDYwIDEyODIsNjAgMTI1NiwxMTQiIGZpbGw9IiM4ZTVjYzciLz48cG9seWdvbiBwb2ludHM9IjEzMzEsNTAgMTM4Myw1MCAxMzU3LDEwNCIgZmlsbD0iI2U3NmZhNiIvPjxwb2x5Z29uIHBvaW50cz0iMTQzMywzNyAxNDg1LDM3IDE0NTksOTEiIGZpbGw9IiNlNTQ4NGQiLz48cG9seWdvbiBwb2ludHM9IjE1MzQsMjIgMTU4NiwyMiAxNTYwLDc2IiBmaWxsPSIjM2I4MmM0Ii8+CgogIDwhLS0gVmVudGFuYSAtLT4KICA8cmVjdCB4PSI3MCIgeT0iMTQwIiB3aWR0aD0iMjUwIiBoZWlnaHQ9IjMyMCIgcng9IjEwIiBmaWxsPSIjZmZmZmZmIi8+CiAgPHJlY3QgeD0iODYiIHk9IjE1NiIgd2lkdGg9IjEwNCIgaGVpZ2h0PSIxMzgiIGZpbGw9InVybCgjY2llbG8pIi8+CiAgPHJlY3QgeD0iMjAwIiB5PSIxNTYiIHdpZHRoPSIxMDQiIGhlaWdodD0iMTM4IiBmaWxsPSJ1cmwoI2NpZWxvKSIvPgogIDxyZWN0IHg9Ijg2IiB5PSIzMDYiIHdpZHRoPSIxMDQiIGhlaWdodD0iMTM4IiBmaWxsPSJ1cmwoI2NpZWxvKSIvPgogIDxyZWN0IHg9IjIwMCIgeT0iMzA2IiB3aWR0aD0iMTA0IiBoZWlnaHQ9IjEzOCIgZmlsbD0idXJsKCNjaWVsbykiLz4KICA8Y2lyY2xlIGN4PSIxNDAiIGN5PSIyMDUiIHI9IjI2IiBmaWxsPSIjZmZkMjNmIi8+CiAgPGVsbGlwc2UgY3g9IjI1MCIgY3k9IjI1MCIgcng9IjM4IiByeT0iMTYiIGZpbGw9IiNmZmYiLz4KICA8ZWxsaXBzZSBjeD0iMjc1IiBjeT0iMjM4IiByeD0iMjYiIHJ5PSIxNCIgZmlsbD0iI2ZmZiIvPgogIDxyZWN0IHg9IjU2IiB5PSI0NTYiIHdpZHRoPSIyNzgiIGhlaWdodD0iMTgiIHJ4PSI2IiBmaWxsPSIjZDliOThhIi8+CiAgPCEtLSBQbGFudGEgZW4gbGEgdmVudGFuYSAtLT4KICA8cmVjdCB4PSIyMzYiIHk9IjQyNiIgd2lkdGg9IjQ0IiBoZWlnaHQ9IjMwIiByeD0iNSIgZmlsbD0iI2U1NDg0ZCIvPgogIDxwYXRoIGQ9Ik0yNTggNDI2IFEyMzYgMzkyIDI0NCAzNzIgUTI2MiAzOTIgMjU4IDQyNiBaIE0yNTggNDI2IFEyODIgMzk2IDI3NiAzNzYgUTI1NiAzOTggMjU4IDQyNiBaIiBmaWxsPSIjM2FhNzZkIi8+CgogIDwhLS0gUmVsb2ogLS0+CiAgPGNpcmNsZSBjeD0iMTQyMCIgY3k9IjE5MCIgcj0iNjYiIGZpbGw9IiM4YTVhMmIiLz4KICA8Y2lyY2xlIGN4PSIxNDIwIiBjeT0iMTkwIiByPSI1NiIgZmlsbD0iI2ZmZmRmMyIvPgogIDxnIHN0cm9rZT0iIzJiM2E1NSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiPgogICAgPGxpbmUgeDE9IjE0MjAiIHkxPSIxNDIiIHgyPSIxNDIwIiB5Mj0iMTUyIi8+PGxpbmUgeDE9IjE0MjAiIHkxPSIyMjgiIHgyPSIxNDIwIiB5Mj0iMjM4Ii8+CiAgICA8bGluZSB4MT0iMTM3MiIgeTE9IjE5MCIgeDI9IjEzODIiIHkyPSIxOTAiLz48bGluZSB4MT0iMTQ1OCIgeTE9IjE5MCIgeDI9IjE0NjgiIHkyPSIxOTAiLz4KICAgIDxsaW5lIHgxPSIxNDIwIiB5MT0iMTkwIiB4Mj0iMTQyMCIgeTI9IjE1OCIgc3Ryb2tlLXdpZHRoPSI1Ii8+CiAgICA8bGluZSB4MT0iMTQyMCIgeTE9IjE5MCIgeDI9IjE0NDYiIHkyPSIyMDQiIHN0cm9rZS13aWR0aD0iNSIvPgogIDwvZz4KICA8Y2lyY2xlIGN4PSIxNDIwIiBjeT0iMTkwIiByPSI1IiBmaWxsPSIjZTU0ODRkIi8+CgogIDwhLS0gQ29yY2hvIGNvbiBwYXBlbGVzIC0tPgogIDxyZWN0IHg9IjEyOTAiIHk9IjMwMCIgd2lkdGg9IjI0MCIgaGVpZ2h0PSIxNzAiIHJ4PSI4IiBmaWxsPSIjYTg3MDNhIi8+CiAgPHJlY3QgeD0iMTMwMCIgeT0iMzEwIiB3aWR0aD0iMjIwIiBoZWlnaHQ9IjE1MCIgcng9IjQiIGZpbGw9IiNkOWEwNjYiLz4KICA8cmVjdCB4PSIxMzE2IiB5PSIzMjYiIHdpZHRoPSI3NCIgaGVpZ2h0PSI2MCIgZmlsbD0iI2ZmZmRmMyIgdHJhbnNmb3JtPSJyb3RhdGUoLTQgMTM1MyAzNTYpIi8+CiAgPHJlY3QgeD0iMTQxMCIgeT0iMzIyIiB3aWR0aD0iODYiIGhlaWdodD0iNTAiIGZpbGw9IiNmZmQyM2YiIHRyYW5zZm9ybT0icm90YXRlKDMgMTQ1MyAzNDcpIi8+CiAgPHJlY3QgeD0iMTM0MCIgeT0iMzkyIiB3aWR0aD0iOTAiIGhlaWdodD0iNTIiIGZpbGw9IiM5ZWQzZjIiIHRyYW5zZm9ybT0icm90YXRlKDIgMTM4NSA0MTgpIi8+CiAgPHJlY3QgeD0iMTQ0NiIgeT0iMzg4IiB3aWR0aD0iNTIiIGhlaWdodD0iNTYiIGZpbGw9IiNmNmE1YzAiIHRyYW5zZm9ybT0icm90YXRlKC0zIDE0NzIgNDE2KSIvPgogIDxjaXJjbGUgY3g9IjEzNTMiIGN5PSIzMzAiIHI9IjUiIGZpbGw9IiNlNTQ4NGQiLz48Y2lyY2xlIGN4PSIxNDUzIiBjeT0iMzI2IiByPSI1IiBmaWxsPSIjM2I4MmM0Ii8+CiAgPGNpcmNsZSBjeD0iMTM4NSIgY3k9IjM5NiIgcj0iNSIgZmlsbD0iIzNhYTc2ZCIvPjxjaXJjbGUgY3g9IjE0NzIiIGN5PSIzOTIiIHI9IjUiIGZpbGw9IiNlNTQ4NGQiLz4KCiAgPCEtLSBQdXBpdHJlcyAtLT4KICAKICA8Zz4KICAgIDxyZWN0IHg9IjMyNSIgeT0iNjUwIiB3aWR0aD0iMjIiIGhlaWdodD0iMTIwIiByeD0iNiIgZmlsbD0iIzRhN2ZiNSIvPgogICAgPHJlY3QgeD0iMzE1IiB5PSI3NjAiIHdpZHRoPSI3MCIgaGVpZ2h0PSIxNiIgcng9IjYiIGZpbGw9IiMzZDZhOTkiLz4KICAgIDxsaW5lIHgxPSIxMzAiIHkxPSI3MjUiIHgyPSIxMzAiIHkyPSI4NTAiIHN0cm9rZT0iIzZiNmY4NSIgc3Ryb2tlLXdpZHRoPSI4IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICAgIDxsaW5lIHgxPSIzMTAiIHkxPSI3MjUiIHgyPSIzMTAiIHkyPSI4NTAiIHN0cm9rZT0iIzZiNmY4NSIgc3Ryb2tlLXdpZHRoPSI4IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICAgIDxyZWN0IHg9IjExMCIgeT0iNjkwIiB3aWR0aD0iMjMwIiBoZWlnaHQ9IjM2IiByeD0iOCIgZmlsbD0iI2U4YjE3MiIgc3Ryb2tlPSIjOGE1YTJiIiBzdHJva2Utd2lkdGg9IjQiLz4KICAgIDxyZWN0IHg9IjEzMiIgeT0iNjY0IiB3aWR0aD0iNzgiIGhlaWdodD0iMjYiIHJ4PSIzIiBmaWxsPSIjZTU0ODRkIi8+CiAgICA8cmVjdCB4PSIxMzYiIHk9IjY2OCIgd2lkdGg9IjcwIiBoZWlnaHQ9IjgiIGZpbGw9IiNmZmYiIG9wYWNpdHk9Ii42Ii8+CiAgICA8cmVjdCB4PSIyMjIiIHk9IjY3MiIgd2lkdGg9IjY0IiBoZWlnaHQ9IjE4IiByeD0iMyIgZmlsbD0iIzNiODJjNCIvPgogICAgPHJlY3QgeD0iMjk2IiB5PSI2NTAiIHdpZHRoPSIxMCIgaGVpZ2h0PSI0MCIgcng9IjQiIGZpbGw9IiNmZmQyM2YiIHRyYW5zZm9ybT0icm90YXRlKDEyIDMwMSA2OTApIi8+CiAgPC9nPgogIDxnPgogICAgPHJlY3QgeD0iNjk1IiB5PSI2NTAiIHdpZHRoPSIyMiIgaGVpZ2h0PSIxMjAiIHJ4PSI2IiBmaWxsPSIjNGE3ZmI1Ii8+CiAgICA8cmVjdCB4PSI2ODUiIHk9Ijc2MCIgd2lkdGg9IjcwIiBoZWlnaHQ9IjE2IiByeD0iNiIgZmlsbD0iIzNkNmE5OSIvPgogICAgPGxpbmUgeDE9IjUwMCIgeTE9IjcyNSIgeDI9IjUwMCIgeTI9Ijg1MCIgc3Ryb2tlPSIjNmI2Zjg1IiBzdHJva2Utd2lkdGg9IjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogICAgPGxpbmUgeDE9IjY4MCIgeTE9IjcyNSIgeDI9IjY4MCIgeTI9Ijg1MCIgc3Ryb2tlPSIjNmI2Zjg1IiBzdHJva2Utd2lkdGg9IjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogICAgPHJlY3QgeD0iNDgwIiB5PSI2OTAiIHdpZHRoPSIyMzAiIGhlaWdodD0iMzYiIHJ4PSI4IiBmaWxsPSIjZThiMTcyIiBzdHJva2U9IiM4YTVhMmIiIHN0cm9rZS13aWR0aD0iNCIvPgogICAgPHJlY3QgeD0iNTAyIiB5PSI2NjQiIHdpZHRoPSI3OCIgaGVpZ2h0PSIyNiIgcng9IjMiIGZpbGw9IiNlNTQ4NGQiLz4KICAgIDxyZWN0IHg9IjUwNiIgeT0iNjY4IiB3aWR0aD0iNzAiIGhlaWdodD0iOCIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iLjYiLz4KICAgIDxyZWN0IHg9IjU5MiIgeT0iNjcyIiB3aWR0aD0iNjQiIGhlaWdodD0iMTgiIHJ4PSIzIiBmaWxsPSIjM2I4MmM0Ii8+CiAgICA8cmVjdCB4PSI2NjYiIHk9IjY1MCIgd2lkdGg9IjEwIiBoZWlnaHQ9IjQwIiByeD0iNCIgZmlsbD0iI2ZmZDIzZiIgdHJhbnNmb3JtPSJyb3RhdGUoMTIgNjcxIDY5MCkiLz4KICA8L2c+CiAgPGc+CiAgICA8cmVjdCB4PSIxMDY1IiB5PSI2NTAiIHdpZHRoPSIyMiIgaGVpZ2h0PSIxMjAiIHJ4PSI2IiBmaWxsPSIjNGE3ZmI1Ii8+CiAgICA8cmVjdCB4PSIxMDU1IiB5PSI3NjAiIHdpZHRoPSI3MCIgaGVpZ2h0PSIxNiIgcng9IjYiIGZpbGw9IiMzZDZhOTkiLz4KICAgIDxsaW5lIHgxPSI4NzAiIHkxPSI3MjUiIHgyPSI4NzAiIHkyPSI4NTAiIHN0cm9rZT0iIzZiNmY4NSIgc3Ryb2tlLXdpZHRoPSI4IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICAgIDxsaW5lIHgxPSIxMDUwIiB5MT0iNzI1IiB4Mj0iMTA1MCIgeTI9Ijg1MCIgc3Ryb2tlPSIjNmI2Zjg1IiBzdHJva2Utd2lkdGg9IjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogICAgPHJlY3QgeD0iODUwIiB5PSI2OTAiIHdpZHRoPSIyMzAiIGhlaWdodD0iMzYiIHJ4PSI4IiBmaWxsPSIjZThiMTcyIiBzdHJva2U9IiM4YTVhMmIiIHN0cm9rZS13aWR0aD0iNCIvPgogICAgPHJlY3QgeD0iODcyIiB5PSI2NjQiIHdpZHRoPSI3OCIgaGVpZ2h0PSIyNiIgcng9IjMiIGZpbGw9IiNlNTQ4NGQiLz4KICAgIDxyZWN0IHg9Ijg3NiIgeT0iNjY4IiB3aWR0aD0iNzAiIGhlaWdodD0iOCIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iLjYiLz4KICAgIDxyZWN0IHg9Ijk2MiIgeT0iNjcyIiB3aWR0aD0iNjQiIGhlaWdodD0iMTgiIHJ4PSIzIiBmaWxsPSIjM2I4MmM0Ii8+CiAgICA8cmVjdCB4PSIxMDM2IiB5PSI2NTAiIHdpZHRoPSIxMCIgaGVpZ2h0PSI0MCIgcng9IjQiIGZpbGw9IiNmZmQyM2YiIHRyYW5zZm9ybT0icm90YXRlKDEyIDEwNDEgNjkwKSIvPgogIDwvZz4KICA8Zz4KICAgIDxyZWN0IHg9IjE0MzUiIHk9IjY1MCIgd2lkdGg9IjIyIiBoZWlnaHQ9IjEyMCIgcng9IjYiIGZpbGw9IiM0YTdmYjUiLz4KICAgIDxyZWN0IHg9IjE0MjUiIHk9Ijc2MCIgd2lkdGg9IjcwIiBoZWlnaHQ9IjE2IiByeD0iNiIgZmlsbD0iIzNkNmE5OSIvPgogICAgPGxpbmUgeDE9IjEyNDAiIHkxPSI3MjUiIHgyPSIxMjQwIiB5Mj0iODUwIiBzdHJva2U9IiM2YjZmODUiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgICA8bGluZSB4MT0iMTQyMCIgeTE9IjcyNSIgeDI9IjE0MjAiIHkyPSI4NTAiIHN0cm9rZT0iIzZiNmY4NSIgc3Ryb2tlLXdpZHRoPSI4IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICAgIDxyZWN0IHg9IjEyMjAiIHk9IjY5MCIgd2lkdGg9IjIzMCIgaGVpZ2h0PSIzNiIgcng9IjgiIGZpbGw9IiNlOGIxNzIiIHN0cm9rZT0iIzhhNWEyYiIgc3Ryb2tlLXdpZHRoPSI0Ii8+CiAgICA8cmVjdCB4PSIxMjQyIiB5PSI2NjQiIHdpZHRoPSI3OCIgaGVpZ2h0PSIyNiIgcng9IjMiIGZpbGw9IiNlNTQ4NGQiLz4KICAgIDxyZWN0IHg9IjEyNDYiIHk9IjY2OCIgd2lkdGg9IjcwIiBoZWlnaHQ9IjgiIGZpbGw9IiNmZmYiIG9wYWNpdHk9Ii42Ii8+CiAgICA8cmVjdCB4PSIxMzMyIiB5PSI2NzIiIHdpZHRoPSI2NCIgaGVpZ2h0PSIxOCIgcng9IjMiIGZpbGw9IiMzYjgyYzQiLz4KICAgIDxyZWN0IHg9IjE0MDYiIHk9IjY1MCIgd2lkdGg9IjEwIiBoZWlnaHQ9IjQwIiByeD0iNCIgZmlsbD0iI2ZmZDIzZiIgdHJhbnNmb3JtPSJyb3RhdGUoMTIgMTQxMSA2OTApIi8+CiAgPC9nPgo8L3N2Zz4=");
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ===================== 2. HTML: LAS PANTALLAS ===================== -->
+
+  <!-- ---------- index.html: Bienvenida ---------- -->
+  <main class="contenedor portada" id="vista-index">
+    <!-- Pizarrón de la bienvenida -->
+    <div class="pizarra">
+      <!-- Cada letra es un bloque de colores. El número --i controla cuándo cae cada uno -->
+      <div class="bloques-titulo" aria-label="Teclazo">
+        <div class="bloque" style="--i:0">T</div>
+        <div class="bloque" style="--i:1">E</div>
+        <div class="bloque" style="--i:2">C</div>
+        <div class="bloque" style="--i:3">L</div>
+        <div class="bloque" style="--i:4">A</div>
+        <div class="bloque" style="--i:5">Z</div>
+        <div class="bloque" style="--i:6">O</div>
+      </div>
+      <!-- Este texto se escribe solo gracias a la animación del CSS -->
+      <div class="maquina">¡Escribe rápido y aprende jugando!</div>
+      <a class="boton principal" href="#advertencia">¡Empezar a jugar!</a>
+    </div>
+  </main>
+
+  <!-- ---------- advertencia.html ---------- -->
+  <main class="contenedor oculta" id="vista-advertencia">
+    <!-- Mensaje de advertencia que pidió el cliente -->
+    <section class="tarjeta advertencia centro">
+      <div class="icono" aria-hidden="true">!</div>
+      <h1>Advertencia</h1>
+      <p>Este juego es un juego didáctico que es para mejorar la eficiencia de escribir lo más rápido posible para poder ser eficientes en trabajos.</p>
+      <a class="boton principal" href="#tema">Entendido, ¡vamos!</a>
+    </section>
+  </main>
+
+  <!-- ---------- tema.html: Paso 1 ---------- -->
+  <main class="contenedor oculta" id="vista-tema">
+    <section class="tarjeta">
+      <p class="paso">Paso 1 de 4</p>
+      <h1>¿Qué tema quieres jugar?</h1>
+      <!-- Los temas se crean solos desde los datos (TEMAS) -->
+      <div class="temas" id="opciones-temas"></div>
+      <div class="acciones izquierda">
+        <a class="boton" href="#advertencia">Atrás</a>
+        <button class="boton principal" id="btn-siguiente-tema" type="button">Siguiente</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ---------- jugadores.html: Paso 2 ---------- -->
+  <main class="contenedor oculta" id="vista-jugadores">
+    <section class="tarjeta">
+      <p class="paso">Paso 2 de 4</p>
+      <h1>¿Cuántos jugadores?</h1>
+      <p>Todos juegan en la misma computadora, uno después de otro.</p>
+      <div class="fila-opciones" id="opciones-jugadores"></div>
+      <div class="acciones izquierda">
+        <a class="boton" href="#tema">Atrás</a>
+        <button class="boton principal" id="btn-siguiente-jugadores" type="button">Siguiente</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ---------- nombres.html: Paso 3 ---------- -->
+  <main class="contenedor oculta" id="vista-nombres">
+    <section class="tarjeta">
+      <p class="paso">Paso 3 de 4</p>
+      <h1 id="titulo-nombres">¿Cómo se llaman?</h1>
+      <p>Si dejas un nombre vacío se usará "Jugador 1", "Jugador 2", etc.</p>
+      <div class="nombres" id="campos-nombres"></div>
+      <div class="acciones izquierda">
+        <a class="boton" href="#jugadores">Atrás</a>
+        <button class="boton principal" id="btn-siguiente-nombres" type="button">Siguiente</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ---------- rondas.html: Paso 4 ---------- -->
+  <main class="contenedor oculta" id="vista-rondas">
+    <section class="tarjeta">
+      <p class="paso">Paso 4 de 4</p>
+      <h1>¿Cuántas palabras por turno?</h1>
+      <p>Cada jugador escribirá esta cantidad de palabras.</p>
+      <div class="fila-opciones" id="opciones-palabras"></div>
+      <div class="acciones izquierda">
+        <a class="boton" href="#nombres">Atrás</a>
+        <button class="boton principal" id="btn-jugar" type="button">Jugar</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ---------- juego.html: Jugando ---------- -->
+  <main class="contenedor oculta" id="vista-juego">
+
+    <!-- PANTALLA 1: avisa de quién es el turno -->
+    <section class="tarjeta centro" id="pantalla-turno">
+      <p id="texto-tema"></p>
+      <h2>Es el turno de</h2>
+      <div class="jugador-turno" id="nombre-turno"></div>
+      <p>Cuando estés listo, presiona el botón. Habrá una cuenta regresiva y el cronómetro empieza con la primera palabra.</p>
+      <button class="boton principal" id="btn-empezar" type="button">¡Estoy listo!</button>
+    </section>
+
+    <!-- PANTALLA 2: cuenta regresiva 3, 2, 1 -->
+    <section class="tarjeta centro oculta" id="pantalla-cuenta">
+      <div class="cuenta" id="numero-cuenta">3</div>
+    </section>
+
+    <!-- PANTALLA 3: la palabra y el campo para escribir -->
+    <section class="tarjeta oculta" id="pantalla-juego">
+      <div class="barra-info">
+        <span id="progreso">Palabra 1 de 5</span>
+        <span class="cronometro" id="cronometro">0.00 s</span>
+      </div>
+      <div class="palabra" id="palabra" aria-live="polite"></div>
+      <input type="text" id="entrada" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Escribe aquí la palabra">
+    </section>
+
+    <!-- PANTALLA 4: resultado del turno -->
+    <section class="tarjeta centro oculta" id="pantalla-fin-turno">
+      <h2 id="titulo-fin"></h2>
+      <div class="datos">
+        <div class="dato"><b id="dato-tiempo">0</b><span>Tiempo</span></div>
+        <div class="dato"><b id="dato-errores">0</b><span>Errores</span></div>
+        <div class="dato"><b id="dato-puntaje">0</b><span>Puntaje final</span></div>
+      </div>
+      <p class="nota">Puntaje = tiempo + 0.5 s por cada error. Gana el puntaje más bajo.</p>
+      <button class="boton principal" id="btn-continuar" type="button">Continuar</button>
+    </section>
+
+  </main>
+
+  <!-- ---------- resultados.html ---------- -->
+  <main class="contenedor oculta" id="vista-resultados">
+    <section class="tarjeta centro">
+      <p id="tema-resultado"></p>
+      <div class="ganador" id="titulo-ganador"></div>
+
+      <!-- Solo aparece si juega 1 persona: compara con su partida anterior -->
+      <div class="mensaje-solo oculta" id="mensaje-solo"></div>
+
+      <table class="tabla" aria-label="Clasificación">
+        <thead>
+          <tr><th>#</th><th>Jugador</th><th>Tiempo</th><th>Errores</th><th>Puntaje</th></tr>
+        </thead>
+        <tbody id="tabla-resultados"></tbody>
+      </table>
+
+      <div class="acciones">
+        <a class="boton principal" href="#tema">Jugar otra vez</a>
+        <a class="boton" href="#index">Ir al inicio</a>
+      </div>
+
+      <div class="historial">
+        <h2>Últimas partidas guardadas</h2>
+        <table class="tabla">
+          <thead><tr><th>Fecha</th><th>Tema</th><th>Mejor jugador</th><th>Puntaje</th></tr></thead>
+          <tbody id="tabla-historial"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+
+  <!-- ===================== 3. JAVASCRIPT ===================== -->
+  <!-- El orden importa: primero los datos, luego el almacén, luego las pantallas -->
+
+  <!-- ---------- js/datos.js ---------- -->
+  <script>
+/* =====================================================
+   datos.js
+   Aquí están los temas y las palabras del juego.
+   Para agregar palabras, solo añádelas a la lista del tema.
+   ===================================================== */
+
+const TEMAS = {
+  programacion: {
+    nombre: 'Programación',
+    icono: '💻',
+    descripcion: 'HTML, Java y más',
+    principal: true,   // muestra la etiqueta "Principal"
+    exacto: true,      // en programación SÍ importan mayúsculas, símbolos y acentos
+    palabras: [
+      'println', '<h1>', '</html>', '<div>', 'boolean', 'else if', 'private void',
+      'public class', 'System.out.println', 'return null;', '<img src>', '<ul><li></li></ul>',
+      'import java.util.*;', 'while (true)', 'new ArrayList<>()', 'public static void main',
+      '<h1>Hola</h1>', 'String[] args', 'int contador = 0;', '<body>', '</p>', 'console.log'
+    ]
+  },
+  matematicas: {
+    nombre: 'Matemáticas',
+    icono: '➗',
+    descripcion: 'Operaciones y conceptos',
+    exacto: false,     // aquí se ignoran mayúsculas y acentos
+    palabras: [
+      '7 * 8 = 56', '15 + 27 = 42', '100 / 4 = 25', '2^10 = 1024', 'raiz de 81 = 9',
+      'hipotenusa', 'ecuacion', 'derivada', 'fraccion', 'perimetro', 'triangulo',
+      'promedio', 'a^2 + b^2 = c^2', '50% de 200 = 100', 'pi = 3.1416', 'numero primo'
+    ]
+  },
+  teoria: {
+    nombre: 'Teoría',
+    icono: '🔬',
+    descripcion: 'Ciencia y escuela',
+    exacto: false,
+    palabras: [
+      'fotosíntesis', 'gravedad', 'democracia', 'célula', 'energía cinética',
+      'método científico', 'ecosistema', 'revolución industrial', 'teoría de la relatividad',
+      'evolución', 'átomo', 'hipótesis', 'mitocondria', 'sustantivo', 'oración subordinada'
+    ]
+  },
+  cultura: {
+    nombre: 'Cultura general',
+    icono: '🌎',
+    descripcion: 'Mundo, arte e historia',
+    exacto: false,
+    palabras: [
+      'México', 'Leonardo da Vinci', 'Cristóbal Colón', 'océano Pacífico', 'río Amazonas',
+      'Cervantes', 'Torre Eiffel', 'Gran Muralla China', 'Machu Picchu', 'Mozart',
+      'mar Mediterráneo', 'Frida Kahlo', 'Himalaya', 'sistema solar', 'Picasso'
+    ]
+  }
+};
+
+/* Quita mayúsculas y acentos para comparar textos de forma flexible.
+   Ejemplo: "Fotosíntesis" y "fotosintesis" se consideran iguales. */
+function normalizar(texto) {
+  return texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+  </script>
+
+  <!-- ---------- js/almacen.js ---------- -->
+  <script>
+/* =====================================================
+   almacen.js
+   Guarda y lee información en el navegador (localStorage)
+   para que los datos sobrevivan aunque cierres la página:
+   - la partida en curso
+   - el historial de partidas
+   - el último puntaje de quien juega solo (por tema)
+   ===================================================== */
+
+const Almacen = {
+  CLAVE_PARTIDA: 'teclazo_partida',
+  CLAVE_HISTORIAL: 'teclazo_historial',
+  CLAVE_CONFIG: 'teclazo_config',
+  CLAVE_SESION: 'teclazo_sesion',
+
+  // Lee un valor guardado (o devuelve el valor por defecto si no hay nada)
+  leer(clave, porDefecto) {
+    try {
+      const texto = localStorage.getItem(clave);
+      return texto ? JSON.parse(texto) : porDefecto;
+    } catch (e) { return porDefecto; }
+  },
+
+  // Guarda un valor
+  escribir(clave, valor) {
+    try { localStorage.setItem(clave, JSON.stringify(valor)); } catch (e) { /* sin permiso */ }
+  },
+
+  // ----- Partida en curso -----
+  cargarPartida()   { return this.leer(this.CLAVE_PARTIDA, null); },
+  guardarPartida(p) { this.escribir(this.CLAVE_PARTIDA, p); },
+
+  // ----- Configuración a medias (se va llenando pantalla por pantalla) -----
+  // Ejemplo: { tema: 'programacion', cantidad: 2, nombres: [...], total: 5 }
+  cargarConfig()    { return this.leer(this.CLAVE_CONFIG, {}); },
+  guardarConfig(c)  { this.escribir(this.CLAVE_CONFIG, c); },
+
+  // ----- Sesión de juego -----
+  // Es una "marca" que solo existe mientras la pestaña está abierta. Se pone al empezar
+  // a jugar. Si alguien abre juego.html directamente (sin pasar por las pantallas
+  // anteriores) no hay marca y lo mandamos a la bienvenida.
+  iniciarSesion() { try { sessionStorage.setItem(this.CLAVE_SESION, '1'); } catch (e) {} },
+  haySesion()     { try { return sessionStorage.getItem(this.CLAVE_SESION) === '1'; } catch (e) { return false; } },
+
+  // Borra la partida y la configuración anteriores (el historial y los récords NO se borran)
+  reiniciarTodo() {
+    try {
+      localStorage.removeItem(this.CLAVE_PARTIDA);
+      localStorage.removeItem(this.CLAVE_CONFIG);
+      sessionStorage.removeItem(this.CLAVE_SESION);
+    } catch (e) {}
+  },
+
+  // ----- Historial de todas las partidas terminadas -----
+  cargarHistorial() { return this.leer(this.CLAVE_HISTORIAL, []); },
+  agregarHistorial(registro) {
+    const lista = this.cargarHistorial();
+    lista.unshift(registro);                      // la más nueva va primero
+    this.escribir(this.CLAVE_HISTORIAL, lista.slice(0, 50)); // máximo 50 partidas
+  },
+
+  // ----- Récord de quien juega solo, separado por tema -----
+  cargarSolo(tema)          { return this.leer('teclazo_solo_' + tema, null); },
+  guardarSolo(tema, datos)  { this.escribir('teclazo_solo_' + tema, datos); }
+};
+
+// Convierte segundos a texto con 2 decimales. Ejemplo: 3.456 -> "3.46 s"
+function formatear(segundos) {
+  return segundos.toFixed(2) + ' s';
+}
+
+// Mezcla una lista al azar (algoritmo Fisher-Yates)
+function mezclar(lista) {
+  const copia = [...lista];
+  for (let i = copia.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copia[i], copia[j]] = [copia[j], copia[i]];
+  }
+  return copia;
+}
+
+// Crea un botón tipo tecla (radio) y lo agrega al contenedor.
+// Lo usan las pantallas de tema, jugadores y rondas.
+function crearOpcion(contenedor, nombreGrupo, valor, contenidoHTML, marcado) {
+  const etiqueta = document.createElement('label');
+  etiqueta.className = 'opcion';
+  etiqueta.innerHTML =
+    `<input type="radio" name="${nombreGrupo}" value="${valor}" ${marcado ? 'checked' : ''}>` +
+    `<span class="opcion-caja">${contenidoHTML}</span>`;
+  contenedor.appendChild(etiqueta);
+  return etiqueta.querySelector('input');
+}
+  </script>
+
+  <!-- ---------- js/inicio.js, tema.js, jugadores.js, nombres.js, rondas.js, juego.js y resultados.js ---------- -->
+  <script>
+/* =====================================================
+   NAVEGACIÓN ENTRE PANTALLAS
+   Antes cada pantalla era un archivo .html distinto. Ahora
+   todas viven en este mismo archivo y se muestra una a la vez.
+   La pantalla actual se guarda en la dirección (#tema, #juego...).
+   ===================================================== */
+const VISTAS = {
+  index:       { titulo: 'Teclazo – Bienvenida' },
+  advertencia: { titulo: 'Teclazo – Advertencia' },
+  tema:        { titulo: 'Teclazo – Elige el tema' },
+  jugadores:   { titulo: 'Teclazo – Jugadores' },
+  nombres:     { titulo: 'Teclazo – Nombres' },
+  rondas:      { titulo: 'Teclazo – Palabras por turno' },
+  juego:       { titulo: 'Teclazo – Jugando' },
+  resultados:  { titulo: 'Teclazo – Resultados' }
+};
+
+// Cambia de pantalla (equivale a antes: window.location.href = 'xxx.html')
+function irA(nombre)        { window.location.hash = nombre; }
+// Igual pero sin dejar la pantalla anterior en el historial (antes: window.location.replace)
+function reemplazarPor(nombre) { window.location.replace('#' + nombre); }
+
+function mostrarVista() {
+  let nombre = window.location.hash.slice(1);
+  if (!VISTAS[nombre]) nombre = 'index';
+
+  // Antes de mostrar la pantalla se prepara (cada una lee lo que necesita del almacén).
+  // Si la preparación devuelve false es porque redirigió a otra pantalla.
+  if (PANTALLAS[nombre]() === false) return;
+
+  Object.keys(VISTAS).forEach(k => {
+    document.getElementById('vista-' + k).classList.toggle('oculta', k !== nombre);
+  });
+  // El fondo del salón sin pizarrón solo se usa en la bienvenida
+  document.body.classList.toggle('bienvenida', nombre === 'index');
+  document.title = VISTAS[nombre].titulo;
+  window.scrollTo(0, 0);
+}
+
+/* =====================================================
+   inicio.js
+   Se ejecuta al abrir la bienvenida (index.html).
+   Borra la partida anterior para que cada vez que abras
+   el juego empiece desde cero, desde la primera pantalla.
+   (El historial y tus récords se conservan.)
+   ===================================================== */
+function iniciarInicio() {
+  Almacen.reiniciarTodo();
+}
+
+/* =====================================================
+   tema.js  (Paso 1)
+   Muestra los temas y guarda el que elija la persona.
+   ===================================================== */
+const PantallaTema = (function () {
+  let config;
+  const contTemas = document.getElementById('opciones-temas');
+
+  document.getElementById('btn-siguiente-tema').addEventListener('click', () => {
+    config.tema = document.querySelector('input[name="tema"]:checked').value;
+    Almacen.guardarConfig(config);
+    irA('jugadores');
+  });
+
+  return function iniciar() {
+    config = Almacen.cargarConfig();
+    contTemas.innerHTML = '';
+
+    // Creamos un botón por cada tema (salen de datos.js). Programación va primero.
+    Object.keys(TEMAS).forEach((clave, i) => {
+      const t = TEMAS[clave];
+      const etiquetaPrincipal = t.principal ? '<span class="etiqueta-principal">Principal</span>' : '';
+      // Si ya había elegido un tema antes (y volvió con "Atrás") lo dejamos marcado
+      const marcado = config.tema ? config.tema === clave : i === 0;
+      crearOpcion(contTemas, 'tema', clave,
+        `<span class="icono-tema">${t.icono}</span><strong>${t.nombre}</strong>${etiquetaPrincipal}<small>${t.descripcion}</small>`, marcado);
+    });
+  };
+})();
+
+/* =====================================================
+   jugadores.js  (Paso 2)
+   Pregunta cuántas personas van a jugar (de 1 a 4).
+   ===================================================== */
+const PantallaJugadores = (function () {
+  let config;
+  const contJugadores = document.getElementById('opciones-jugadores');
+
+  document.getElementById('btn-siguiente-jugadores').addEventListener('click', () => {
+    config.cantidad = Number(document.querySelector('input[name="jugadores"]:checked').value);
+    Almacen.guardarConfig(config);
+    irA('nombres');
+  });
+
+  return function iniciar() {
+    config = Almacen.cargarConfig();
+    if (!config.tema) { reemplazarPor('tema'); return false; }  // no se puede saltar el paso 1
+
+    contJugadores.innerHTML = '';
+    for (let n = 1; n <= 4; n++) {
+      crearOpcion(contJugadores, 'jugadores', n, n, n === (config.cantidad || 1));
+    }
+  };
+})();
+
+/* =====================================================
+   nombres.js  (Paso 3)
+   Crea un campo de nombre por cada jugador.
+   ===================================================== */
+const PantallaNombres = (function () {
+  let config;
+  const contNombres = document.getElementById('campos-nombres');
+
+  document.getElementById('btn-siguiente-nombres').addEventListener('click', () => {
+    config.nombres = [...contNombres.querySelectorAll('input')].map(i => i.value.trim());
+    Almacen.guardarConfig(config);
+    irA('rondas');
+  });
+
+  return function iniciar() {
+    config = Almacen.cargarConfig();
+    if (!config.tema || !config.cantidad) { reemplazarPor('tema'); return false; }
+
+    document.getElementById('titulo-nombres').textContent =
+      config.cantidad === 1 ? '¿Cómo te llamas?' : '¿Cómo se llaman?';
+
+    contNombres.innerHTML = '';
+    for (let i = 0; i < config.cantidad; i++) {
+      const campo = document.createElement('input');
+      campo.type = 'text';
+      campo.maxLength = 16;
+      campo.placeholder = config.cantidad === 1 ? 'Tu nombre (opcional)' : 'Jugador ' + (i + 1);
+      campo.value = (config.nombres && config.nombres[i]) || '';
+      campo.setAttribute('aria-label', 'Nombre del jugador ' + (i + 1));
+      contNombres.appendChild(campo);
+    }
+    // La pantalla aún está oculta en este momento, así que se enfoca un instante después
+    setTimeout(() => contNombres.querySelector('input').focus(), 0);
+  };
+})();
+
+/* =====================================================
+   rondas.js  (Paso 4)
+   Última pantalla: elige cuántas palabras por turno,
+   arma la partida completa y manda a juego.html
+   ===================================================== */
+const PantallaRondas = (function () {
+  let config;
+  const contPalabras = document.getElementById('opciones-palabras');
+
+  document.getElementById('btn-jugar').addEventListener('click', () => {
+    const total = Number(document.querySelector('input[name="palabras"]:checked').value);
+    config.total = total;
+    Almacen.guardarConfig(config);
+
+    // Lista de jugadores. Si no escribieron nombre se usa "Jugador N"
+    const jugadores = config.nombres.map((nombre, i) => ({
+      nombre: nombre || (config.cantidad === 1 ? 'Jugador' : 'Jugador ' + (i + 1)),
+      tiempo: null, errores: null, puntaje: null
+    }));
+
+    // Todos escriben las MISMAS palabras, para que sea justo
+    const palabras = mezclar(TEMAS[config.tema].palabras).slice(0, total);
+
+    Almacen.guardarPartida({ tema: config.tema, palabras, jugadores, jugadorActual: 0, guardada: false });
+    Almacen.iniciarSesion();   // marca que esta partida se abrió desde el flujo normal
+    irA('juego');
+  });
+
+  return function iniciar() {
+    config = Almacen.cargarConfig();
+    if (!config.tema || !config.cantidad || !config.nombres) { reemplazarPor('tema'); return false; }
+
+    contPalabras.innerHTML = '';
+    [3, 5, 8, 10].forEach(n => crearOpcion(contPalabras, 'palabras', n, n, n === (config.total || 5)));
+  };
+})();
+
+/* =====================================================
+   juego.js
+   Lógica del juego: turnos, cuenta regresiva, cronómetro,
+   comparación de lo que escribe la persona y puntaje.
+   ===================================================== */
+const PantallaJuego = (function () {
+  let partida, tema;
+
+  // ----- Elementos de la página -----
+  const pantallas = {
+    turno:   document.getElementById('pantalla-turno'),
+    cuenta:  document.getElementById('pantalla-cuenta'),
+    juego:   document.getElementById('pantalla-juego'),
+    finTurno: document.getElementById('pantalla-fin-turno')
+  };
+  const elPalabra   = document.getElementById('palabra');
+  const elEntrada   = document.getElementById('entrada');
+  const elCrono     = document.getElementById('cronometro');
+  const elProgreso  = document.getElementById('progreso');
+
+  // ----- Variables del turno actual -----
+  let indicePalabra = 0;   // en qué palabra va el jugador
+  let errores = 0;         // errores cometidos en este turno
+  let iniciado = 0;        // momento en que empezó el cronómetro
+  let animacion = null;    // id del bucle que actualiza el cronómetro
+  let relojCuenta = null;  // id de la cuenta regresiva
+  let ultimoEraCorrecto = true; // para contar un error solo una vez por letra mala
+
+  // Muestra una pantalla y esconde las demás
+  function mostrar(nombre) {
+    Object.keys(pantallas).forEach(k => pantallas[k].classList.toggle('oculta', k !== nombre));
+  }
+
+  // Compara dos letras: en programación exacto, en los demás temas ignora mayúsculas/acentos
+  function letraIgual(a, b) {
+    return tema.exacto ? a === b : normalizar(a) === normalizar(b);
+  }
+
+  // ---------- 1) Preparar el turno de un jugador ----------
+  function prepararTurno() {
+    const jugador = partida.jugadores[partida.jugadorActual];
+    document.getElementById('nombre-turno').textContent = jugador.nombre;
+    document.getElementById('texto-tema').textContent = 'Tema: ' + tema.nombre;
+    mostrar('turno');
+    document.getElementById('btn-empezar').focus();
+  }
+
+  // ---------- 2) Cuenta regresiva 3, 2, 1 ----------
+  document.getElementById('btn-empezar').addEventListener('click', () => {
+    mostrar('cuenta');
+    let n = 3;
+    const numero = document.getElementById('numero-cuenta');
+    numero.textContent = n;
+    relojCuenta = setInterval(() => {
+      n--;
+      if (n === 0) { clearInterval(relojCuenta); iniciarRonda(); }
+      else numero.textContent = n;
+    }, 800);
+  });
+
+  // ---------- 3) Empieza la ronda: aparece la primera palabra y arranca el cronómetro ----------
+  function iniciarRonda() {
+    indicePalabra = 0;
+    errores = 0;
+    mostrar('juego');
+    mostrarPalabra();
+    iniciado = performance.now();
+    actualizarCronometro();
+  }
+
+  // Actualiza el cronómetro muchas veces por segundo
+  function actualizarCronometro() {
+    const segundos = (performance.now() - iniciado) / 1000;
+    elCrono.textContent = formatear(segundos);
+    animacion = requestAnimationFrame(actualizarCronometro);
+  }
+
+  // Muestra la palabra actual y limpia el campo
+  function mostrarPalabra() {
+    elEntrada.value = '';
+    ultimoEraCorrecto = true;
+    elProgreso.textContent = 'Palabra ' + (indicePalabra + 1) + ' de ' + partida.palabras.length;
+    pintarPalabra('');
+    elEntrada.focus();
+  }
+
+  // Dibuja cada letra de la palabra: verde si está bien, roja si está mal
+  function pintarPalabra(escrito) {
+    const palabra = partida.palabras[indicePalabra];
+    elPalabra.innerHTML = '';
+    for (let i = 0; i < palabra.length; i++) {
+      const span = document.createElement('span');
+      span.textContent = palabra[i];
+      if (i < escrito.length) {
+        span.className = letraIgual(escrito[i], palabra[i]) ? 'ok' : 'mal';
+      }
+      elPalabra.appendChild(span);
+    }
+  }
+
+  // ---------- 4) Cada vez que la persona escribe algo ----------
+  elEntrada.addEventListener('input', () => {
+    const palabra = partida.palabras[indicePalabra];
+    const escrito = elEntrada.value;
+    pintarPalabra(escrito);
+
+    // ¿Todo lo escrito hasta ahora coincide con el inicio de la palabra?
+    let correcto = escrito.length <= palabra.length;
+    for (let i = 0; i < escrito.length && correcto; i++) {
+      if (!letraIgual(escrito[i], palabra[i])) correcto = false;
+    }
+
+    // Si acaba de equivocarse (antes iba bien), sumamos un error
+    if (!correcto && ultimoEraCorrecto) errores++;
+    ultimoEraCorrecto = correcto;
+
+    // Si escribió la palabra completa y bien, pasa a la siguiente (o termina)
+    if (correcto && escrito.length === palabra.length) {
+      indicePalabra++;
+      if (indicePalabra < partida.palabras.length) mostrarPalabra();
+      else terminarTurno();
+    }
+  });
+
+  // Evitamos pegar texto (sería trampa)
+  elEntrada.addEventListener('paste', e => e.preventDefault());
+
+  // ---------- 5) Termina el turno: calcular y mostrar puntaje ----------
+  function terminarTurno() {
+    cancelAnimationFrame(animacion);
+    const tiempo = (performance.now() - iniciado) / 1000;
+    const puntaje = tiempo + errores * 0.5;   // cada error suma 0.5 segundos
+
+    // Guardamos el resultado de este jugador
+    const jugador = partida.jugadores[partida.jugadorActual];
+    jugador.tiempo = tiempo;
+    jugador.errores = errores;
+    jugador.puntaje = puntaje;
+    partida.jugadorActual++;
+    Almacen.guardarPartida(partida);
+
+    // Mostramos los datos en pantalla
+    document.getElementById('titulo-fin').textContent = jugador.nombre + ', ¡terminaste!';
+    document.getElementById('dato-tiempo').textContent = formatear(tiempo);
+    document.getElementById('dato-errores').textContent = errores;
+    document.getElementById('dato-puntaje').textContent = formatear(puntaje);
+
+    // El botón dice a quién le toca o si ya se acabó la partida
+    const boton = document.getElementById('btn-continuar');
+    const quedan = partida.jugadorActual < partida.jugadores.length;
+    boton.textContent = quedan
+      ? 'Continuar con ' + partida.jugadores[partida.jugadorActual].nombre
+      : 'Ver resultados';
+    mostrar('finTurno');
+    boton.focus();
+  }
+
+  // ---------- 6) El jugador acepta para continuar ----------
+  document.getElementById('btn-continuar').addEventListener('click', () => {
+    if (partida.jugadorActual < partida.jugadores.length) prepararTurno();
+    else irA('resultados');
+  });
+
+  // ---------- Inicio ----------
+  return function iniciar() {
+    // Por si se llegó aquí desde otra pantalla con un turno a medias
+    cancelAnimationFrame(animacion);
+    clearInterval(relojCuenta);
+
+    // ----- Cargar la partida que se creó en la pantalla de rondas -----
+    partida = Almacen.cargarPartida();
+    // Si no hay partida o se abrió el juego "a lo directo", volvemos a la bienvenida
+    const sesionValida = partida && Almacen.haySesion();
+    if (!sesionValida) { reemplazarPor('index'); return false; }
+    tema = TEMAS[partida.tema];
+
+    // Si ya habían terminado todos (por recargar la página), vamos directo a resultados
+    if (partida.jugadorActual >= partida.jugadores.length) { reemplazarPor('resultados'); return false; }
+    prepararTurno();
+    setTimeout(() => document.getElementById('btn-empezar').focus(), 0);
+  };
+})();
+
+/* =====================================================
+   resultados.js
+   Muestra quién ganó, la tabla de puntajes y, si jugó
+   una sola persona, la comparación con su vez anterior.
+   También guarda todo en el historial.
+   ===================================================== */
+const PantallaResultados = (function () {
+  let partida;
+
+  return function iniciar() {
+    partida = Almacen.cargarPartida();
+    // Solo se muestran resultados si la partida terminó y se jugó en esta sesión
+    const sesionValida = partida && Almacen.haySesion() && partida.jugadores.every(j => j.puntaje !== null);
+    if (!sesionValida) { reemplazarPor('index'); return false; }
+    mostrarResultados();
+  };
+
+  function mostrarResultados() {
+    const tema = TEMAS[partida.tema];
+
+    // Ordenamos de menor a mayor puntaje (el menor es el mejor)
+    const ranking = [...partida.jugadores].sort((a, b) => a.puntaje - b.puntaje);
+    const mejor = ranking[0];
+
+    document.getElementById('tema-resultado').textContent = 'Tema: ' + tema.nombre;
+
+    // ---------- Título: ganador, empate o resultado en solitario ----------
+    const titulo = document.getElementById('titulo-ganador');
+    if (partida.jugadores.length === 1) {
+      titulo.textContent = 'Tu puntaje: ' + formatear(mejor.puntaje);
+    } else {
+      const empatados = ranking.filter(j => Math.abs(j.puntaje - mejor.puntaje) < 0.005);
+      titulo.textContent = empatados.length > 1
+        ? '¡Empate entre ' + empatados.map(j => j.nombre).join(' y ') + '!'
+        : '¡Ganó ' + mejor.nombre + ' con ' + formatear(mejor.puntaje) + '!';
+    }
+
+    // ---------- Guardar la partida y comparar (solo se hace UNA vez) ----------
+    if (!partida.guardada) {
+      // Si juega solo, comparamos con su último puntaje en este tema
+      if (partida.jugadores.length === 1) {
+        const anterior = Almacen.cargarSolo(partida.tema);
+        if (anterior) {
+          const diferencia = anterior.ultimo - mejor.puntaje; // positivo = más rápido que antes
+          if (Math.abs(diferencia) < 0.005) {
+            partida.mensaje = { tipo: '', texto: 'Escribiste igual de rápido que la vez anterior.' };
+          } else if (diferencia > 0) {
+            partida.mensaje = { tipo: 'mejor', texto: 'Escribiste ' + diferencia.toFixed(2) + ' s más rápido que la vez anterior.' };
+          } else {
+            partida.mensaje = { tipo: 'peor', texto: 'Escribiste ' + Math.abs(diferencia).toFixed(2) + ' s más lento que la vez anterior. ¡Inténtalo otra vez!' };
+          }
+        } else {
+          partida.mensaje = { tipo: '', texto: 'Es tu primera vez en este tema. Tu puntaje quedó guardado para compararlo la próxima vez.' };
+        }
+        // Guardamos el último puntaje y el récord personal de este tema
+        Almacen.guardarSolo(partida.tema, {
+          ultimo: mejor.puntaje,
+          record: anterior ? Math.min(anterior.record, mejor.puntaje) : mejor.puntaje
+        });
+      }
+
+      // Agregamos la partida al historial general
+      Almacen.agregarHistorial({
+        fecha: new Date().toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }),
+        tema: tema.nombre,
+        ganador: mejor.nombre,
+        puntaje: mejor.puntaje,
+        jugadores: partida.jugadores.length
+      });
+
+      partida.guardada = true;
+      Almacen.guardarPartida(partida);
+    }
+
+    // Mostramos el mensaje de comparación si existe
+    const caja = document.getElementById('mensaje-solo');
+    caja.className = 'mensaje-solo oculta';   // se limpia por si se vuelve a esta pantalla
+    if (partida.mensaje) {
+      caja.textContent = partida.mensaje.texto;
+      if (partida.mensaje.tipo) caja.classList.add(partida.mensaje.tipo);
+      caja.classList.remove('oculta');
+    }
+
+    // ---------- Tabla de clasificación ----------
+    // Crea una celda de texto de forma segura (evita meter HTML por los nombres)
+    function celda(texto, clase) {
+      const td = document.createElement('td');
+      td.textContent = texto;
+      if (clase) td.className = clase;
+      return td;
+    }
+
+    const cuerpo = document.getElementById('tabla-resultados');
+    cuerpo.innerHTML = '';
+    ranking.forEach((j, i) => {
+      const fila = document.createElement('tr');
+      if (i === 0) fila.className = 'primero';
+      fila.append(celda(i === 0 ? '🏆' : i + 1), celda(j.nombre), celda(formatear(j.tiempo), 'num'),
+                  celda(j.errores, 'num'), celda(formatear(j.puntaje), 'num'));
+      cuerpo.appendChild(fila);
+    });
+
+    // ---------- Historial de partidas anteriores ----------
+    const cuerpoHistorial = document.getElementById('tabla-historial');
+    cuerpoHistorial.innerHTML = '';
+    Almacen.cargarHistorial().slice(0, 8).forEach(h => {
+      const fila = document.createElement('tr');
+      fila.append(celda(h.fecha), celda(h.tema), celda(h.ganador), celda(formatear(h.puntaje), 'num'));
+      cuerpoHistorial.appendChild(fila);
+    });
+  }
+})();
+
+/* =====================================================
+   ARRANQUE
+   Qué función prepara cada pantalla cuando se muestra.
+   ===================================================== */
+const PANTALLAS = {
+  index:       iniciarInicio,
+  advertencia: () => {},
+  tema:        PantallaTema,
+  jugadores:   PantallaJugadores,
+  nombres:     PantallaNombres,
+  rondas:      PantallaRondas,
+  juego:       PantallaJuego,
+  resultados:  PantallaResultados
+};
+
+window.addEventListener('hashchange', mostrarVista);
+mostrarVista();
+  </script>
+
+</body>
+</html>
